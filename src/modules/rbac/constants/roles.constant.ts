@@ -1,0 +1,17 @@
+export enum UserRole {
+  SUPER_ADMIN = 'SUPER_ADMIN',
+  PROCUREMENT_OFFICER = 'PROCUREMENT_OFFICER',
+  FINANCE_CONTROLLER = 'FINANCE_CONTROLLER',
+  AUDITOR = 'AUDITOR',
+  VENDOR = 'VENDOR',
+  VIEWER = 'VIEWER',
+}
+
+export const ROLE_HIERARCHY: Record<UserRole, number> = {
+  [UserRole.SUPER_ADMIN]: 100,
+  [UserRole.PROCUREMENT_OFFICER]: 80,
+  [UserRole.FINANCE_CONTROLLER]: 80,
+  [UserRole.AUDITOR]: 70,
+  [UserRole.VENDOR]: 50,
+  [UserRole.VIEWER]: 10,
+};

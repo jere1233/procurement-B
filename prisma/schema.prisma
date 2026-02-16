@@ -1,0 +1,266 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Management
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String
+  firstName     String
+  lastName      String
+  phoneNumber   String?
+  isActive      Boolean   @default(true)
+  roleId        String
+  role          Role      @relation(fields: [roleId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  
+  auditLogs     AuditLog[]
+  tenders       Tender[]
+  bids          Bid[]
+  
+  @@map("users")
+}
+
+model Role {
+  id          String       @id @default(uuid())
+  name        String       @unique
+  description String?
+  permissions Permission[]
+  users       User[]
+  createdAt   DateTime     @default(now())
+  
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  roles       Role[]
+  createdAt   DateTime @default(now())
+  
+  @@map("permissions")
+}
+
+model Vendor {
+  id                String    @id @default(uuid())
+  companyName       String
+  registrationNo    String    @unique
+  taxId             String?
+  email             String    @unique
+  phoneNumber       String
+  address           String
+  city              String
+  country           String
+  isVerified        Boolean   @default(false)
+  isBlacklisted     Boolean   @default(false)
+  blacklistReason   String?
+  riskScore         Decimal?  @db.Decimal(5, 2)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+  
+  directors         Director[]
+  bids              Bid[]
+  riskScores        RiskScore[]
+  
+  @@map("vendors")
+}
+
+model Director {
+  id            String   @id @default(uuid())
+  vendorId      String
+  vendor        Vendor   @relation(fields: [vendorId], references: [id])
+  fullName      String
+  nationalId    String
+  shareholding  Decimal  @db.Decimal(5, 2)
+  createdAt     DateTime @default(now())
+  
+  @@map("directors")
+}
+
+model Tender {
+  id                String      @id @default(uuid())
+  tenderNo          String      @unique
+  title             String
+  description       String
+  category          String
+  estimatedAmount   Decimal     @db.Decimal(15, 2)
+  currency          String      @default("KES")
+  status            TenderStatus @default(DRAFT)
+  publishedAt       DateTime?
+  closingDate       DateTime
+  openingDate       DateTime
+  createdById       String
+  createdBy         User        @relation(fields: [createdById], references: [id])
+  department        String
+  ministry          String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  deletedAt         DateTime?
+  
+  bids              Bid[]
+  
+  @@map("tenders")
+}
+
+enum TenderStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  AWARDED
+  CANCELLED
+}
+
+model Bid {
+  id            String     @id @default(uuid())
+  tenderId      String
+  tender        Tender     @relation(fields: [tenderId], references: [id])
+  vendorId      String
+  vendor        Vendor     @relation(fields: [vendorId], references: [id])
+  bidAmount     Decimal    @db.Decimal(15, 2)
+  technicalScore Decimal?  @db.Decimal(5, 2)
+  financialScore Decimal?  @db.Decimal(5, 2)
+  totalScore    Decimal?   @db.Decimal(5, 2)
+  status        BidStatus  @default(SUBMITTED)
+  isAwarded     Boolean    @default(false)
+  submittedAt   DateTime   @default(now())
+  evaluatedAt   DateTime?
+  createdById   String
+  createdBy     User       @relation(fields: [createdById], references: [id])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  
+  @@unique([tenderId, vendorId])
+  @@map("bids")
+}
+
+enum BidStatus {
+  SUBMITTED
+  UNDER_EVALUATION
+  EVALUATED
+  AWARDED
+  REJECTED
+}
+
+model Budget {
+  id            String        @id @default(uuid())
+  financialYear String
+  department    String
+  ministry      String?
+  totalAmount   Decimal       @db.Decimal(15, 2)
+  allocatedAmount Decimal     @db.Decimal(15, 2)
+  spentAmount   Decimal       @default(0) @db.Decimal(15, 2)
+  status        BudgetStatus  @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  
+  disbursements Disbursement[]
+  
+  @@map("budgets")
+}
+
+enum BudgetStatus {
+  ACTIVE
+  EXHAUSTED
+  FROZEN
+}
+
+model Disbursement {
+  id            String     @id @default(uuid())
+  budgetId      String
+  budget        Budget     @relation(fields: [budgetId], references: [id])
+  tenderId      String?
+  amount        Decimal    @db.Decimal(15, 2)
+  purpose       String
+  approvedBy    String
+  disbursedAt   DateTime?
+  status        DisbursementStatus @default(PENDING)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  
+  milestones    Milestone[]
+  
+  @@map("disbursements")
+}
+
+enum DisbursementStatus {
+  PENDING
+  APPROVED
+  DISBURSED
+  REJECTED
+}
+
+model Milestone {
+  id              String       @id @default(uuid())
+  disbursementId  String
+  disbursement    Disbursement @relation(fields: [disbursementId], references: [id])
+  description     String
+  percentage      Decimal      @db.Decimal(5, 2)
+  amount          Decimal      @db.Decimal(15, 2)
+  isCompleted     Boolean      @default(false)
+  completedAt     DateTime?
+  createdAt       DateTime     @default(now())
+  
+  @@map("milestones")
+}
+
+model RiskScore {
+  id            String   @id @default(uuid())
+  vendorId      String
+  vendor        Vendor   @relation(fields: [vendorId], references: [id])
+  overallScore  Decimal  @db.Decimal(5, 2)
+  frequencyScore Decimal @db.Decimal(5, 2)
+  pricingScore  Decimal  @db.Decimal(5, 2)
+  conflictScore Decimal  @db.Decimal(5, 2)
+  calculatedAt  DateTime @default(now())
+  
+  @@map("risk_scores")
+}
+
+model Anomaly {
+  id            String      @id @default(uuid())
+  type          AnomalyType
+  severity      String
+  description   String
+  entityType    String
+  entityId      String
+  detectedAt    DateTime    @default(now())
+  isResolved    Boolean     @default(false)
+  resolvedAt    DateTime?
+  
+  @@map("anomalies")
+}
+
+enum AnomalyType {
+  DUPLICATE_VENDOR
+  CONFLICT_OF_INTEREST
+  ABNORMAL_PRICING
+  PATTERN_ANOMALY
+  SUSPICIOUS_BID
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  action        String
+  entityType    String
+  entityId      String
+  changes       Json?
+  ipAddress     String
+  userAgent     String?
+  timestamp     DateTime @default(now())
+  
+  @@index([userId, timestamp])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
